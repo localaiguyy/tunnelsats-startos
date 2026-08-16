@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateWireguardConfig, parseWireguardTunnelInfo } from '../startos/utils'
+import { parseWireguardTunnelInfo } from '../startos/utils'
+import { validateConfig } from '../startos/actions/configure'
 
-test('validateWireguardConfig accepts valid WireGuard configuration', () => {
+test('validateConfig accepts valid WireGuard configuration', () => {
   const conf = `[Interface]
 PrivateKey = DUMMY_TEST_PRIVATE_KEY_FOR_TESTING_123456=
 Address = 10.9.0.102/32
@@ -13,12 +14,10 @@ PublicKey = DUMMY_TEST_PUBLIC_KEY_FOR_TESTING_123456=
 Endpoint = ch1.tunnelsats.com:51820
 AllowedIPs = 0.0.0.0/0
 `
-  const result = validateWireguardConfig(conf)
-  assert.equal(result.valid, true)
-  assert.equal(result.error, undefined)
+  assert.doesNotThrow(() => validateConfig(conf))
 })
 
-test('validateWireguardConfig rejects missing PrivateKey', () => {
+test('validateConfig rejects missing PrivateKey', () => {
   const conf = `[Interface]
 Address = 10.9.0.102/32
 # VPNPort: 24556
@@ -27,12 +26,10 @@ Address = 10.9.0.102/32
 PublicKey = DUMMY_TEST_PUBLIC_KEY_FOR_TESTING_123456=
 Endpoint = ch1.tunnelsats.com:51820
 `
-  const result = validateWireguardConfig(conf)
-  assert.equal(result.valid, false)
-  assert.match(result.error || '', /PrivateKey/i)
+  assert.throws(() => validateConfig(conf), /PrivateKey/i)
 })
 
-test('validateWireguardConfig rejects missing Address', () => {
+test('validateConfig rejects missing Address', () => {
   const conf = `[Interface]
 PrivateKey = DUMMY_TEST_PRIVATE_KEY_FOR_TESTING_123456=
 # VPNPort: 24556
@@ -41,12 +38,10 @@ PrivateKey = DUMMY_TEST_PRIVATE_KEY_FOR_TESTING_123456=
 PublicKey = DUMMY_TEST_PUBLIC_KEY_FOR_TESTING_123456=
 Endpoint = ch1.tunnelsats.com:51820
 `
-  const result = validateWireguardConfig(conf)
-  assert.equal(result.valid, false)
-  assert.match(result.error || '', /Address/i)
+  assert.throws(() => validateConfig(conf), /Address/i)
 })
 
-test('validateWireguardConfig rejects missing Endpoint', () => {
+test('validateConfig rejects missing Endpoint', () => {
   const conf = `[Interface]
 PrivateKey = DUMMY_TEST_PRIVATE_KEY_FOR_TESTING_123456=
 Address = 10.9.0.102/32
@@ -55,12 +50,10 @@ Address = 10.9.0.102/32
 [Peer]
 PublicKey = DUMMY_TEST_PUBLIC_KEY_FOR_TESTING_123456=
 `
-  const result = validateWireguardConfig(conf)
-  assert.equal(result.valid, false)
-  assert.match(result.error || '', /Endpoint/i)
+  assert.throws(() => validateConfig(conf), /Endpoint/i)
 })
 
-test('validateWireguardConfig rejects missing port forwarding metadata', () => {
+test('validateConfig rejects missing port forwarding metadata', () => {
   const conf = `[Interface]
 PrivateKey = DUMMY_TEST_PRIVATE_KEY_FOR_TESTING_123456=
 Address = 10.9.0.102/32
@@ -69,9 +62,7 @@ Address = 10.9.0.102/32
 PublicKey = DUMMY_TEST_PUBLIC_KEY_FOR_TESTING_123456=
 Endpoint = ch1.tunnelsats.com:51820
 `
-  const result = validateWireguardConfig(conf)
-  assert.equal(result.valid, false)
-  assert.match(result.error || '', /port/i)
+  assert.throws(() => validateConfig(conf), /port/i)
 })
 
 test('parseWireguardTunnelInfo extracts metadata accurately', () => {

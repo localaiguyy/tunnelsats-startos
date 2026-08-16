@@ -10,36 +10,6 @@ export interface WireguardTunnelInfo {
   vpnPort?: number
 }
 
-export function validateWireguardConfig(wgConf: string | null | undefined): {
-  valid: boolean
-  error?: string
-} {
-  if (!wgConf || !wgConf.trim()) {
-    return { valid: false, error: 'WireGuard configuration is empty.' }
-  }
-
-  if (!/^\s*(?!#|;)\s*PrivateKey\s*=/im.test(wgConf)) {
-    return { valid: false, error: "Missing 'PrivateKey' property in [Interface]." }
-  }
-
-  if (!/^\s*(?!#|;)\s*Address\s*=/im.test(wgConf)) {
-    return { valid: false, error: "Missing 'Address' property in [Interface]." }
-  }
-
-  if (!/^\s*(?!#|;)\s*Endpoint\s*=/im.test(wgConf)) {
-    return { valid: false, error: "Missing 'Endpoint' property in [Peer]." }
-  }
-
-  if (!/#\s*(?:VPNPort|Port Forwarding):\s*\d+/i.test(wgConf)) {
-    return {
-      valid: false,
-      error: 'Missing port forwarding metadata (e.g. # Port Forwarding: XXXXX).',
-    }
-  }
-
-  return { valid: true }
-}
-
 export function parseWireguardTunnelInfo(
   wgConf: string | null | undefined,
 ): WireguardTunnelInfo {
