@@ -13,7 +13,7 @@ const dict = {
   'Web Dashboard': 9,
   'TunnelSats Web Dashboard, connection properties, and setup instructions.': 10,
   'SOCKS5 Proxy': 11,
-  'Internal SOCKS5 proxy interface for Lightning Node routing.': 12,
+  'Unauthenticated SOCKS5 egress proxy for Lightning Node routing. Reachable by other StartOS services and LAN clients; traffic egresses via TunnelSats.': 12,
   'VPN Connectivity': 13,
   'TunnelSats is disabled. Enable it in configuration.': 14,
   'SOCKS5 proxy is listening for connections': 15,
@@ -30,6 +30,8 @@ const dict = {
   'Web Dashboard is not accessible': 26,
   'VPN Gateway Status': 27,
   'VPN gateway active': 28,
+  'TunnelSats detected an IPv6 endpoint, but IPv6 announcements are disabled. The tunnel itself may still operate, but the LND/CLN one-click announce configuration cannot be generated unless IPv6 coexistence is enabled or an IPv4/hostname endpoint is used.': 29,
+  'TunnelSats IPv6 announcements disabled': 30,
 } as const
 
 /**
