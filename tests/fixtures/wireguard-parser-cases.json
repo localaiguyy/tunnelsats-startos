@@ -1,0 +1,206 @@
+[
+  {
+    "name": "ipv4-endpoint",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "Both Python parse_endpoint and TS getAnnounceEndpointResult extract 93.184.216.34 / ipv4."
+  },
+  {
+    "name": "hostname-endpoint",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = ch1.tunnelsats.com:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "ch1.tunnelsats.com",
+      "endpointFamily": "hostname",
+      "forwardingPort": 24556
+    },
+    "note": "Both extract ch1.tunnelsats.com / hostname."
+  },
+  {
+    "name": "bracketed-ipv6",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = fd00::1/128\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = [2001:db8::1]:51820\n",
+    "allowIpv6": true,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "2001:db8::1",
+      "endpointFamily": "ipv6",
+      "forwardingPort": 24556
+    },
+    "note": "Both extract 2001:db8::1 / ipv6. allow-ipv6 policy is a TS concern only; Python parse_endpoint ignores it."
+  },
+  {
+    "name": "unbracketed-ipv6",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = fd00::1/128\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 2001:db8::1\n",
+    "allowIpv6": true,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "2001:db8::1",
+      "endpointFamily": "ipv6",
+      "forwardingPort": 24556
+    },
+    "note": "Both extract 2001:db8::1 / ipv6."
+  },
+  {
+    "name": "ipv6-explicit-port",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = fd00::1/128\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 2001:db8::1:51820\n",
+    "allowIpv6": true,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "2001:db8::1",
+      "endpointFamily": "ipv6",
+      "forwardingPort": 24556
+    },
+    "note": "Both extract 2001:db8::1 / ipv6 (explicit IPv6 port accepted)."
+  },
+  {
+    "name": "malformed-ipv6",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = fd00::1/128\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 2001:db8:\n",
+    "allowIpv6": true,
+    "expected": {
+      "endpointValid": false,
+      "endpointHost": null,
+      "endpointFamily": null,
+      "forwardingPort": 24556
+    },
+    "note": "Both consider 2001:db8: invalid (Python returns None; TS invalid-endpoint)."
+  },
+  {
+    "name": "hostname-malformed-port",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = ch1.tunnelsats.com:abc\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "ch1.tunnelsats.com",
+      "endpointFamily": "hostname",
+      "forwardingPort": 24556
+    },
+    "note": "Both strip the non-numeric port and report hostname ch1.tunnelsats.com."
+  },
+  {
+    "name": "missing-endpoint",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": false,
+      "endpointHost": null,
+      "endpointFamily": null,
+      "forwardingPort": 24556
+    },
+    "note": "Both treat a missing Endpoint line as absent/invalid."
+  },
+  {
+    "name": "missing-forwarding-port",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n[Peer]\nPublicKey = pubkey\nEndpoint = ch1.tunnelsats.com:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "ch1.tunnelsats.com",
+      "endpointFamily": "hostname",
+      "forwardingPort": null
+    },
+    "note": "RESPONSIBILITY DIFFERENCE (documented). Python parse_endpoint only parses the Endpoint line and reports the host. TS getAnnounceEndpointResult additionally requires the forwarding-port comment to build the announce endpoint, so it returns missing-port. This is intentional: Python drives dashboard display; TS drives the 1-click announce task."
+  },
+  {
+    "name": "port-0",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 0\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 0
+    },
+    "note": "Both extract the endpoint; TS does not range-validate the forwarding port here (range checks live in validateConfig)."
+  },
+  {
+    "name": "port-65536",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 65536\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 65536
+    },
+    "note": "Both extract the endpoint; out-of-range 65536 is rejected by validateConfig, not the endpoint parser."
+  },
+  {
+    "name": "commented-fake-fields",
+    "config": "# PrivateKey = fake\n# Endpoint = 8.8.8.8:51820\n[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "Commented-out real directives (# PrivateKey, # Endpoint) are ignored; both use the first real Endpoint and the single active forwarding-port comment."
+  },
+  {
+    "name": "leading-trailing-whitespace",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint =   93.184.216.34:51820   \n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "Leading/trailing whitespace is trimmed in both implementations."
+  },
+  {
+    "name": "duplicate-fields",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\nEndpoint = 8.8.8.8:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "Duplicate fields: both use the first Endpoint occurrence."
+  },
+  {
+    "name": "semicolon-commented-fields",
+    "config": "; VPNPort: 99999\n[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "Semicolon-commented fields are ignored; active forwarding-port comment used."
+  },
+  {
+    "name": "vpnport-syntax",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# VPNPort: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "# VPNPort metadata syntax is supported by both."
+  },
+  {
+    "name": "port-forwarding-syntax",
+    "config": "[Interface]\nPrivateKey = secret\nAddress = 10.0.0.1/32\n# Port Forwarding: 24556\n\n[Peer]\nPublicKey = pubkey\nEndpoint = 93.184.216.34:51820\n",
+    "allowIpv6": false,
+    "expected": {
+      "endpointValid": true,
+      "endpointHost": "93.184.216.34",
+      "endpointFamily": "ipv4",
+      "forwardingPort": 24556
+    },
+    "note": "# Port Forwarding metadata syntax is supported by both."
+  }
+]

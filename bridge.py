@@ -495,6 +495,81 @@ def extract_vpn_port(config_content):
         pass
     return DEFAULT_VPN_PORT
 
+def parse_endpoint(config_content):
+    """
+    Parse the WireGuard Endpoint from a config string into a structured result.
+
+    Mirrors the TypeScript getAnnounceEndpointResult() semantics so the Python
+    dashboard does not report a working IPv6 endpoint as "Unknown". Only the
+    endpoint host string is returned here; family detection mirrors the typescript
+    categorization of ipv4 / ipv6 / hostname.
+
+    Returns:
+        {"host": str, "family": "ipv4"|"ipv6"|"hostname"} if an Endpoint is
+        present and parseable, otherwise None.
+    """
+    import ipaddress
+    try:
+        match = re.search(r'^\s*(?!#|;)\s*Endpoint\s*=\s*([^\s#]+)', config_content, re.IGNORECASE | re.MULTILINE)
+        if not match:
+            return None
+        full_endpoint = match.group(1).strip()
+
+        # Bracketed IPv6 e.g. [2001:db8::1]:51820 or [2001:db8::1]
+        if full_endpoint.startswith('['):
+            closing = full_endpoint.find(']')
+            if closing == -1:
+                return None
+            candidate = full_endpoint[1:closing]
+            try:
+                ipaddress.IPv6Address(candidate)
+                return {"host": candidate, "family": "ipv6"}
+            except ValueError:
+                return None
+
+        # Bare IPv6 literal (no port)
+        try:
+            ipaddress.IPv6Address(full_endpoint)
+            return {"host": full_endpoint, "family": "ipv6"}
+        except ValueError:
+            pass
+
+        # Unbracketed IPv6 with explicit numeric port: <ipv6>:<port>
+        last_colon = full_endpoint.rfind(':')
+        if last_colon != -1:
+            ip_candidate = full_endpoint[:last_colon]
+            port_candidate = full_endpoint[last_colon + 1:]
+            try:
+                ipaddress.IPv6Address(ip_candidate)
+                if port_candidate.isdigit():
+                    return {"host": ip_candidate, "family": "ipv6"}
+            except ValueError:
+                pass
+
+        # Reject remaining malformed IPv6 strings: a token containing colons
+        # whose first colon-separated part is not an IPv4 literal and which has
+        # more than two parts is treated as an invalid endpoint (mirrors TS).
+        if ':' in full_endpoint:
+            parts = full_endpoint.split(':')
+            try:
+                ipaddress.IPv4Address(parts[0])
+            except ValueError:
+                if len(parts) > 2:
+                    return None
+
+        # Remaining: IPv4 literal or hostname, with any port stripped.
+        host = full_endpoint.split(':')[0]
+        if not host:
+            return None
+        try:
+            ipaddress.IPv4Address(host)
+            return {"host": host, "family": "ipv4"}
+        except ValueError:
+            return {"host": host, "family": "hostname"}
+    except Exception:
+        return None
+
+
 def get_target_details():
     """
     Returns (target_host, target_port) based on the target node config.
