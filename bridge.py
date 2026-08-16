@@ -146,8 +146,8 @@ def lazy_sync(wg_pubkey):
             if server_domain:
                 meta["serverDomain"] = server_domain
             
-            vpn_port = response_data.get("vpn_port")
-            if vpn_port:
+            vpn_port = normalize_port(response_data.get("vpn_port"))
+            if vpn_port is not None:
                 meta["vpnPort"] = vpn_port
 
         # Fallback to comments parsing if config file exists and we don't have expiresAt
@@ -460,12 +460,37 @@ def is_allow_ipv6():
         print(f"Error checking allow-ipv6 status: {e}", file=sys.stderr)
     return False
 
+def normalize_port(value):
+    """
+    Normalize/validate a forwarding-port value (1..65535).
+
+    Accepts only integers and strings of ASCII digits in 1..65535. Rejects 0,
+    negatives, values > 65535, booleans, floats, objects, lists, and garbage
+    strings. Returns the normalized int when valid, otherwise None.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        port = value
+    elif isinstance(value, str):
+        s = value.strip()
+        if not s or not s.isdigit():
+            return None
+        port = int(s)
+    else:
+        return None
+    if 1 <= port <= 65535:
+        return port
+    return None
+
 def extract_vpn_port(config_content):
     try:
         # Match either "# VPNPort: 12345" or "# Port Forwarding: 12345"
         match = re.search(r'#\s*(?:VPNPort|Port Forwarding):\s*(\d+)', config_content, re.IGNORECASE)
         if match:
-            return int(match.group(1))
+            port = normalize_port(match.group(1))
+            if port is not None:
+                return port
     except (ValueError, IndexError):
         pass
     return DEFAULT_VPN_PORT
