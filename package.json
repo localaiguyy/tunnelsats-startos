@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@start9labs/start-sdk": "2.0.9",
-    "cln-startos": "github:Start9Labs/cln-startos#master",
-    "lnd-startos": "github:Start9Labs/lnd-startos#master"
+    "cln-startos": "github:Start9Labs/cln-startos#683c1b23528318247f139a90872b1ede0015374f",
+    "lnd-startos": "github:Start9Labs/lnd-startos#bca316216bdc1f11b011c6bc64230ac61c13cf05"
   },
   "overrides": {
     "@start9labs/start-sdk": "$@start9labs/start-sdk"

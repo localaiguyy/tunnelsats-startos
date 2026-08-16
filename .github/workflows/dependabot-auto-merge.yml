@@ -1,13 +1,23 @@
-# Auto-approve and enable native auto-merge for Dependabot minor/patch updates.
+# Auto-approve and enable native auto-merge for low-risk Dependabot minor/patch
+# updates ONLY. Security- or behavior-sensitive dependencies (notably the git-
+# sourced StartOS service integrations cln-startos / lnd-startos) always require
+# human review even for minor/patch bumps, because they can change Lightning node
+# behavior and network-facing configuration.
 #
-# Note: In tunnelsats-startos, merging to main does NOT publish a release to the StartOS store.
-# Release publishing strictly requires a signed tag (v*), preserving production air-gap safety.
+# Release publishing still requires a signed tag (v*); merging to main does not
+# publish to the StartOS store, preserving production air-gap safety.
+#
+# Background: merging to main does NOT publish a release; releases require a
+# signed tag (v*). Auto-merge here only lands low-risk dependency bumps after
+# the full CI suite (Python + BATS + TypeScript tests + type check + both-arch
+# package builds) passes 100%.
 #
 # How it works:
 # 1. Triggers on pull_request_target for Dependabot PRs
-# 2. Uses dependabot/fetch-metadata to inspect semver update types (minor/patch)
-# 3. Auto-approves the PR and enables native GitHub auto-merge (--auto --squash)
-# 4. GitHub automatically executes the merge ONLY AFTER 'Build StartOS Package' passes 100%
+# 2. Uses dependabot/fetch-metadata to inspect semver update types and names
+# 3. Marks a PR as auto-mergeable ONLY if it is a minor/patch update AND the
+#    dependency is not a security-sensitive git/StartOS integration
+# 4. GitHub automatically executes the merge ONLY AFTER the build workflow passes
 
 name: Dependabot Auto-Merge
 
@@ -30,8 +40,37 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Auto-approve minor and patch updates
-        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+      # Compute whether this dependency is safe to auto-merge. Explicitly require
+      # human review for the git-sourced StartOS service integrations
+      # (cln-startos / lnd-startos), which are now pinned to immutable commit
+      # SHAs and which directly shape networking / Lightning-node configuration.
+      - name: Determine auto-merge eligibility
+        id: eligible
+        run: |
+          update_type="${{ steps.metadata.outputs.update-type }}"
+          names="${{ steps.metadata.outputs.dependency-names }}"
+          # Minor/patch updates to other (non-git, non-sensitive) npm deps may
+          # auto-merge only if all checks pass. Anything else requires review.
+          is_minor_patch="false"
+          if [ "$update_type" = "version-update:semver-minor" ] || [ "$update_type" = "version-update:semver-patch" ]; then
+            is_minor_patch="true"
+          fi
+          sensitive="false"
+          for name in cln-startos lnd-startos; do
+            if printf '%s' "$names" | grep -q "$name"; then
+              sensitive="true"
+            fi
+          done
+          if [ "$is_minor_patch" = "true" ] && [ "$sensitive" = "false" ]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            echo "Auto-merge eligible (minor/patch, non-sensitive)."
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Requires human review: $names ($update_type)."
+          fi
+
+      - name: Auto-approve eligible minor and patch updates
+        if: steps.eligible.outputs.eligible == 'true'
         run: |
           # Only approve if not already approved to reduce noise
           if ! gh pr view "$PR_NUMBER" --repo "${{ github.repository }}" --json reviews -q '.reviews[].author.login' | grep -q 'github-actions'; then
@@ -43,10 +82,11 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Enable native auto-merge for minor and patch updates
-        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+      - name: Enable native auto-merge for eligible updates
+        if: steps.eligible.outputs.eligible == 'true'
         run: |
-          # Enable auto-merge (--auto): PR queues and merges ONLY after Build StartOS Package passes
+          # Enable auto-merge (--auto): PR queues and merges ONLY after the build
+          # workflow (including TS tests + type check) passes 100%
           gh pr merge "$PR_NUMBER" --auto --squash --repo "${{ github.repository }}"
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}

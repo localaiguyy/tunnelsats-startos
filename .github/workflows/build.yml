@@ -16,6 +16,8 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  # Verified digest for start-cli v1.0.1 (x86_64-linux). Do not refresh silently.
+  START_CLI_SHA256: '82a042a0a1c351dd054d6f95c368471098d2492793d864dc3a7aa15905389e17'
 
 jobs:
   test:
@@ -30,8 +32,23 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Node dependencies
+        run: npm ci
+
       - name: Run Python unit tests
         run: python3 -m unittest discover -s tests -p "test_*.py"
+
+      - name: Run TypeScript type check
+        run: npm run check
+
+      - name: Run TypeScript tests
+        run: npm test
 
       - name: Install bats
         run: |
@@ -69,7 +86,8 @@ jobs:
 
       - name: Install start-cli
         run: |
-          curl -L -o start-cli https://github.com/Start9Labs/start-technologies/releases/download/start-cli%2Fv1.0.1/start-cli_x86_64-linux
+          curl -fsSL -o start-cli https://github.com/Start9Labs/start-technologies/releases/download/start-cli%2Fv1.0.1/start-cli_x86_64-linux
+          echo "$START_CLI_SHA256  start-cli" | sha256sum -c -
           chmod +x start-cli
           mkdir -p ~/.local/bin
           mv start-cli ~/.local/bin/
